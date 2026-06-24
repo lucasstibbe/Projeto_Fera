@@ -1,0 +1,194 @@
+﻿<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Usuários - Fera</title>
+    <link rel="stylesheet" th:href="@{/css/global.css}">
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/usuarios.css}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body th:attr="data-erro=${erro != null}">
+
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <h2>Fera</h2>
+        <p style="font-size: 12px; margin-bottom: 30px;">Metalúrgica & Móveis</p>
+
+        <ul class="sidebar-menu">
+            <li><a href="/dashboard"><i class="fas fa-home"></i> Início</a></li>
+            <li><a href="/agenda"><i class="fas fa-calendar-alt"></i> Agenda</a></li>
+            <li><a href="/midia"><i class="fas fa-image"></i> Mídia</a></li>
+            <li><a href="/orcamentos"><i class="fas fa-file-invoice"></i> Orçamentos</a></li>
+            <li class="active" th:if="${usuarioEhAdmin}"><a href="/usuarios"><i class="fas fa-user"></i> Usuários</a></li>
+        </ul>
+
+        <div th:replace="~{fragments/sidebar-user :: sidebarUser(${nomeUsuario})}"></div>
+    </aside>
+
+    <main class="main-content">
+        <div th:if="${sucesso}" id="toastSucesso" class="toast sucesso">
+            <i class="fas fa-check-circle"></i>
+            <span th:text="${sucesso}"></span>
+        </div>
+        <div class="page-header">
+            <h2 class="page-title">Usuário</h2>
+            <div class="header-actions">
+                <div class="search-box">
+                    <input type="text" id="inputPesquisa" oninput="filtrarUsuarios()" onkeyup="filtrarUsuarios()" placeholder="Buscar Usuário...">
+                    <i class="fas fa-search"></i>
+                </div>
+                <button class="btn-brown" onclick="abrirModalUsuario()">+ Criar Usuário</button>
+            </div>
+        </div>
+
+        <div class="filter-container">
+            <span class="filter-pill">Todos</span>
+        </div>
+
+        <div class="users-table-container">
+            <table class="users-table">
+                <thead>
+                <tr>
+                    <th>#ID</th>
+                    <th>Usuário</th>
+                    <th>Cargo</th>
+                    <th>Data de Nascimento</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="u : ${usuarios}" data-usuario="true">
+                    <td th:text="'#' + ${#numbers.formatInteger(u.id, 2)}" style="font-weight: bold; color: #666;"></td>
+                    <td th:text="${u.nome}"></td>
+                    <td th:text="${u.cargo}"></td>
+                    <td th:text="${u.dataNascimento}"></td>
+                </tr>
+                <tr id="nenhumUsuarioEncontrado" style="display: none;">
+                    <td colspan="4" style="text-align: center; color: #888; padding: 18px;">
+                        Nenhum usuário encontrado.
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<div id="modalCadastroUsuario" class="modal-form-overlay">
+    <div class="modal-form-content modal-usuario">
+        <span class="fechar-modal-x" onclick="fecharModalUsuario()">&times;</span>
+
+        <h3><i class="fas fa-user"></i> Cadastro de Funcionário</h3>
+
+        <form th:action="@{/novo-usuario}" th:object="${usuarioDTO}" method="post">
+
+            <div class="input-group">
+                <label>Nome:</label>
+                <input type="text" th:field="*{nome}" class="input-gray" required
+                       th:classappend="${erro != null and erroCampo == 'nome'} ? 'input-erro' : ''">
+                <span class="mensagem-erro"
+                      th:if="${erro != null and erroCampo == 'nome'}"
+                      th:text="${erro}"></span>
+            </div>
+
+            <div class="input-group">
+                <label>Cargo:</label>
+                <select th:field="*{cargo}" class="input-gray" required
+                        style="cursor: pointer; appearance: none; -webkit-appearance: none;
+                               background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23666666%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E');
+                               background-repeat: no-repeat; background-position: right 15px top 50%;
+                               background-size: 12px auto; padding-right: 40px;">
+                    <option value="" disabled>Selecione um cargo</option>
+                    <option value="Gerente">Gerente</option>
+                    <option value="Atendente">Atendente</option>
+                    <option value="Marceneiro">Marceneiro</option>
+                    <option value="Marketing">Marketing</option>
+                </select>
+                <span class="mensagem-erro"
+                      th:if="${erro != null and erroCampo == 'cargo'}"
+                      th:text="${erro}"></span>
+            </div>
+
+            <div class="input-group">
+                <label>Data de Nascimento:</label>
+                <input type="date" th:field="*{dataNascimento}" class="input-gray date-short" required
+                       th:classappend="${erro != null and erroCampo == 'dataNascimento'} ? 'input-erro' : ''">
+                <span class="mensagem-erro"
+                      th:if="${erro != null and erroCampo == 'dataNascimento'}"
+                      th:text="${erro}"></span>
+            </div>
+
+            <div class="input-group">
+                <label>E-mail Corporativo:</label>
+                <input type="email" th:field="*{email}" id="inputEmail" class="input-gray"
+                       placeholder="admin@fera.com" required
+                       th:classappend="${erro != null and erroCampo == 'email'} ? 'input-erro' : ''">
+                <span class="mensagem-erro"
+                      th:if="${erro != null and erroCampo == 'email'}"
+                      th:text="${erro}"></span>
+            </div>
+
+            <div class="input-group">
+                <label>Senha de Acesso:</label>
+                <input type="password" th:field="*{senha}" id="inputSenha" class="input-gray" required
+                       th:classappend="${erro != null and erroCampo == 'senha'} ? 'input-erro' : ''">
+                <span class="mensagem-erro"
+                      th:if="${erro != null and erroCampo == 'senha'}"
+                      th:text="${erro}"></span>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button type="submit" class="btn-black-pill">Cadastrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function normalizarTexto(valor) {
+        return String(valor || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .trim();
+    }
+
+    function filtrarUsuarios() {
+        const termo = normalizarTexto(document.getElementById("inputPesquisa").value);
+        const linhas = document.querySelectorAll(".users-table tbody tr[data-usuario='true']");
+        const mensagemVazia = document.getElementById("nenhumUsuarioEncontrado");
+
+        let encontrouAlgum = false;
+
+        linhas.forEach(linha => {
+            const mostrar = normalizarTexto(linha.textContent).includes(termo);
+            linha.style.display = mostrar ? "" : "none";
+            if (mostrar) {
+                encontrouAlgum = true;
+            }
+        });
+
+        if (mensagemVazia) {
+            mensagemVazia.style.display = encontrouAlgum ? "none" : "table-row";
+        }
+    }
+
+    function abrirModalUsuario() {
+        document.getElementById("modalCadastroUsuario").style.display = "flex";
+    }
+
+    function fecharModalUsuario() {
+        document.getElementById("modalCadastroUsuario").style.display = "none";
+    }
+
+    window.onclick = function(event) {
+        var modal = document.getElementById("modalCadastroUsuario");
+        if (event.target == modal) {
+            fecharModalUsuario();
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", filtrarUsuarios);
+</script>
+</body>
+</html>

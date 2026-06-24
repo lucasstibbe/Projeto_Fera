@@ -1,0 +1,607 @@
+﻿<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${categoria.nome} + ' - Fera Mídia'">Categoria - Fera</title>
+    <link rel="stylesheet" th:href="@{/css/global.css}">
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/midia.css}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+<input type="hidden" id="csrfToken" th:value="${_csrf.token}">
+<input type="hidden" id="csrfHeader" th:value="${_csrf.headerName}">
+
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <h2>Fera</h2>
+        <p style="font-size: 12px; margin-bottom: 30px;">Metalúrgica & Móveis</p>
+        <ul class="sidebar-menu">
+            <li><a href="/dashboard"><i class="fas fa-home"></i> Início</a></li>
+            <li><a href="/agenda"><i class="fas fa-calendar-alt"></i> Agenda</a></li>
+            <li class="active"><a href="/midia"><i class="fas fa-image"></i> Mídia</a></li>
+            <li><a href="/orcamentos"><i class="fas fa-file-invoice"></i> Orçamentos</a></li>
+            <li th:if="${usuarioEhAdmin}"><a href="/usuarios"><i class="fas fa-user"></i> Usuários</a></li>
+        </ul>
+        <div th:replace="~{fragments/sidebar-user :: sidebarUser(${nomeUsuario})}"></div>
+    </aside>
+
+    <main class="main-content">
+        <div th:if="${sucesso}" class="midia-message sucesso" th:text="${sucesso}"></div>
+        <div th:if="${erro}" class="midia-message erro" th:text="${erro}"></div>
+
+        <!-- Header -->
+        <div class="midia-header">
+            <div style="display: flex; align-items: center; gap: 14px;">
+                <a href="/midia" class="btn-voltar"><i class="fas fa-chevron-left"></i></a>
+                <h2 class="page-title" th:text="${categoria.nome}">Categoria</h2>
+            </div>
+            <div class="header-actions">
+                <div class="search-box">
+                    <input type="text" id="inputBusca" onkeyup="filtrarProdutos()" placeholder="Buscar mídia...">
+                    <i class="fas fa-search"></i>
+                </div>
+                <button class="btn-nova-categoria" onclick="abrirModalImagem()">+ Adicionar Imagem</button>
+            </div>
+        </div>
+
+        <div class="filter-container">
+            <button class="filter-pill active" onclick="ativarFiltro(this)">Todas</button>
+            <button class="filter-pill" onclick="ativarFiltro(this)">Categorias</button>
+            <button class="filter-pill" onclick="ativarFiltro(this)">Produtos</button>
+        </div>
+
+        <!-- Carrossel grande -->
+        <div class="cat-carrossel">
+            <button class="carrossel-btn esq" onclick="rolarCat(-1)"><i class="fas fa-chevron-left"></i></button>
+            <div class="cat-carrossel-track" id="catTrack">
+                <img th:each="m : ${midias}"
+                     th:src="${m.caminho}"
+                     th:alt="${m.nome}"
+                     onclick="selecionarImg(this)">
+                <div th:if="${#lists.isEmpty(midias)}"
+                     style="min-width:100%;height:300px;background:#f0ece8;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:48px;">
+                    <i class="fas fa-images"></i>
+                </div>
+            </div>
+            <button class="carrossel-btn dir" onclick="rolarCat(1)"><i class="fas fa-chevron-right"></i></button>
+            <div class="cat-carrossel-label">
+                <button type="button"
+                        class="btn-editar-icone btn-editar-categoria"
+                        th:data-id="${categoria.id}"
+                        th:data-nome="${categoria.nome}"
+                        th:data-descricao="${categoria.descricao}"
+                        data-modo="detalhe"
+                        onclick="abrirModalEditarCategoria(event, this)"
+                        aria-label="Editar categoria"
+                        title="Editar categoria">
+                    <i class="fas fa-pencil-alt"></i>
+                </button>
+                <span th:text="${categoria.nome}">Categoria</span>
+            </div>
+        </div>
+
+        <!-- Produto destaque -->
+        <div class="produto-destaque" id="produtoDestaque">
+            <div class="produto-destaque-img">
+
+                <!-- Botão favoritar -->
+                <button type="button"
+                        id="btnFavoritarMidia"
+                        class="btn-favoritar-midia"
+                        onclick="favoritarMidiaSelecionada(event)"
+                        aria-label="Favoritar imagem"
+                        title="Favoritar imagem"
+                        hidden>
+                    <i id="iconFavoritoMidia" class="fa-regular fa-star"></i>
+                </button>
+
+                <!-- Botão definir como principal -->
+                <button type="button"
+                        id="btnPrincipalMidia"
+                        class="btn-principal-midia"
+                        onclick="definirMidiaPrincipal(event)"
+                        aria-label="Definir como imagem principal"
+                        title="Definir como imagem principal do catálogo"
+                        hidden>
+                    <i id="iconPrincipalMidia" class="fa-regular fa-image"></i>
+                </button>
+
+                <!-- Botão deletar -->
+                <button type="button"
+                        id="btnDeletarMidia"
+                        class="btn-deletar-midia"
+                        onclick="confirmarDeletar(event)"
+                        aria-label="Remover imagem"
+                        title="Remover imagem"
+                        hidden>
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+
+                <img id="imgDestaque"
+                     th:src="${not #lists.isEmpty(midias)} ? ${midias[0].caminho} : ''"
+                     alt="Produto">
+            </div>
+            <div class="produto-destaque-info">
+                <p class="destaque-label">Descrição</p>
+                <p id="descDestaque"
+                   th:text="${not #lists.isEmpty(midias) and midias[0].descricao != null} ? ${midias[0].descricao} : 'Selecione uma imagem para ver a descrição.'">
+                </p>
+                <div class="destaque-footer">
+                    <span class="categoria-nome">
+                        <span id="nomeDestaque"
+                              th:text="${not #lists.isEmpty(midias)} ? ${midias[0].nome} : ${categoria.nome}">
+                        </span>
+                        <button type="button"
+                                th:if="${not #lists.isEmpty(midias)}"
+                                class="btn-editar-icone btn-editar-midia-selecionada"
+                                onclick="abrirModalEditarMidia(event, this)"
+                                aria-label="Editar mídia selecionada"
+                                title="Editar mídia selecionada">
+                            <i class="fas fa-pencil-alt"></i>
+                        </button>
+                    </span>
+                    <span class="categoria-meta" th:text="${categoria.meta}">—</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grade de produtos -->
+        <div class="produtos-grade" id="produtosGrade">
+
+            <!-- Mídias do banco -->
+            <div th:each="m : ${midias}"
+                 class="produto-card"
+                 onclick="selecionarProduto(this)"
+                 th:data-id="${m.id}"
+                 th:data-nome="${m.nome}"
+                 th:data-descricao="${m.descricao}"
+                 th:data-img="${m.caminho}"
+                 th:data-favorita="${m.favorita}"
+                 th:data-principal="${m.principal}"
+                 data-meta="—">
+                <div class="produto-card-img">
+                    <img th:src="${m.caminho}" th:alt="${m.nome}">
+                </div>
+                <div class="produto-card-footer">
+                    <span class="categoria-nome">
+                        <span th:text="${m.nome}"></span>
+                        <button type="button"
+                                class="btn-editar-icone btn-editar-midia"
+                                onclick="abrirModalEditarMidia(event, this)"
+                                aria-label="Editar mídia"
+                                title="Editar mídia">
+                            <i class="fas fa-pencil-alt"></i>
+                        </button>
+                    </span>
+                    <span class="categoria-meta">—</span>
+                </div>
+            </div>
+
+            <!-- Mensagem se não tiver nenhuma mídia -->
+            <div th:if="${#lists.isEmpty(midias)}"
+                 style="grid-column: 1/-1; text-align:center; padding: 40px; color:#aaa;">
+                <i class="fas fa-image" style="font-size:40px; display:block; margin-bottom:12px;"></i>
+                <p>Nenhuma imagem cadastrada nesta categoria ainda.</p>
+            </div>
+
+            <!-- Botão adicionar imagem -->
+            <div class="produto-card produto-add" onclick="abrirModalImagem()">
+                <div class="produto-card-img add-img">
+                    <i class="fas fa-plus"></i>
+                    <span>Adicionar imagem</span>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+</div>
+
+<!-- MODAL ADICIONAR IMAGEM -->
+<div id="modalImagem" class="modal-form-overlay">
+    <div class="modal-form-content">
+        <h3 style="color: var(--fera-orange); margin-bottom: 20px;"><i class="fas fa-image"></i> Adicionar Imagem</h3>
+        <form th:action="@{/nova-imagem}" method="post" enctype="multipart/form-data">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <input type="hidden" name="categoriaId" th:value="${categoriaId}">
+            <div class="input-group">
+                <label>Nome:</label>
+                <input type="text" name="nome" class="input-field" placeholder="Ex: Armário Buffet" required>
+            </div>
+            <div class="input-group">
+                <label>Descrição (opcional):</label>
+                <textarea name="descricao" class="input-field" rows="3" placeholder="Descreva esta imagem..."></textarea>
+            </div>
+            <div class="input-group">
+                <label>Arquivo:</label>
+                <input type="file" name="arquivo" class="input-field" accept="image/*" required>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <button type="button" class="btn-secondary-outline" onclick="fecharModalImagem()">Cancelar</button>
+                <button type="submit" class="btn-primary">Adicionar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL ADICIONAR DESCRIÇÃO -->
+<div id="modalDescricao" class="modal-form-overlay">
+    <div class="modal-form-content">
+        <h3 style="color: var(--fera-orange); margin-bottom: 6px;"><i class="fas fa-align-left"></i> Adicionar Descrição</h3>
+        <p style="color: #888; font-size: 13px; margin-bottom: 20px;" id="modalDescNome">Produto</p>
+        <form onsubmit="salvarDescricao(event)">
+            <div class="input-group">
+                <label>Descrição:</label>
+                <textarea id="inputDescricao" class="input-field" rows="4" placeholder="Descreva este produto..."></textarea>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <button type="button" class="btn-secondary-outline" onclick="fecharModalDescricao()">Cancelar</button>
+                <button type="submit" class="btn-primary">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL EDITAR CATEGORIA -->
+<div id="modalEditarCategoria" class="modal-form-overlay">
+    <div class="modal-form-content">
+        <h3 style="color: var(--fera-orange); margin-bottom: 20px;">Editar Categoria</h3>
+        <form id="formEditarCategoria" th:action="@{/midia/categoria/0/editar}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <input type="hidden" name="modo" id="editarCategoriaModo" value="detalhe">
+            <input type="hidden" name="midiaSelecionada" id="editarCategoriaMidiaSelecionada">
+            <div class="input-group">
+                <label>Nome da Categoria:</label>
+                <input type="text" name="nome" id="editarCategoriaNome" class="input-field" required>
+            </div>
+            <div class="input-group">
+                <label>Descrição:</label>
+                <textarea name="descricao" id="editarCategoriaDescricao" class="input-field" rows="3"
+                          placeholder="Descreva esta categoria..."></textarea>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <button type="button" class="btn-secondary-outline" onclick="fecharModalEditarCategoria()">Cancelar</button>
+                <button type="submit" class="btn-primary">Salvar Alterações</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL EDITAR MÍDIA -->
+<div id="modalEditarMidia" class="modal-form-overlay">
+    <div class="modal-form-content">
+        <h3 style="color: var(--fera-orange); margin-bottom: 20px;">Editar Mídia</h3>
+        <form id="formEditarMidia" th:action="@{/midia/0/editar}" method="post" enctype="multipart/form-data">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="input-group">
+                <label>Nome:</label>
+                <input type="text" name="nome" id="editarMidiaNome" class="input-field" required>
+            </div>
+            <div class="input-group">
+                <label>Descrição (opcional):</label>
+                <textarea name="descricao" id="editarMidiaDescricao" class="input-field" rows="3"
+                          placeholder="Descreva esta imagem..."></textarea>
+            </div>
+            <div class="input-group">
+                <label>Arquivo novo (opcional):</label>
+                <input type="file" name="arquivo" class="input-field" accept="image/*">
+                <small style="color:#888;">Deixe em branco para manter a imagem atual.</small>
+            </div>
+            <div class="input-group" style="margin-top: -4px;">
+                <label>Imagem atual:</label>
+                <div style="width: 120px; height: 120px; border-radius: 10px; overflow: hidden; background: #f0ece8;">
+                    <img id="editarMidiaPreview" alt="Pré-visualização" style="width: 100%; height: 100%; object-fit: cover;">
+                </div>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px;">
+                <button type="button" class="btn-secondary-outline" onclick="fecharModalEditarMidia()">Cancelar</button>
+                <button type="submit" class="btn-primary">Salvar Alterações</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL CONFIRMAR DELETAR -->
+<div id="modalDeletar" class="modal-form-overlay">
+    <div class="modal-form-content" style="max-width: 400px; text-align: center;">
+        <i class="fas fa-trash-alt" style="font-size: 36px; color: #e74c3c; margin-bottom: 16px;"></i>
+        <h3 style="margin-bottom: 8px;">Remover imagem?</h3>
+        <p style="color: #888; font-size: 14px; margin-bottom: 24px;">
+            Esta ação não pode ser desfeita. A imagem será removida permanentemente.
+        </p>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+            <button type="button" class="btn-secondary-outline" onclick="fecharModalDeletar()">Cancelar</button>
+            <form id="formDeletar" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <button type="submit" class="btn-primary" style="background: #e74c3c;">Remover</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    let cardSelecionado = null;
+
+    function normalizarTexto(valor) {
+        return String(valor || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+    }
+
+    function ativarFiltro(btn) {
+        document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function filtrarProdutos() {
+        const termo = normalizarTexto(document.getElementById('inputBusca').value);
+        document.querySelectorAll('.produto-card:not(.produto-add)').forEach(card => {
+            const nome = normalizarTexto(card.dataset.nome || '');
+            card.style.display = nome.includes(termo) ? '' : 'none';
+        });
+    }
+
+    function rolarCat(dir) {
+        const track = document.getElementById('catTrack');
+        track.scrollBy({ left: dir * track.offsetWidth, behavior: 'smooth' });
+    }
+
+    function selecionarImg(img) {
+        const caminho = img.getAttribute('src');
+        const card = Array.from(document.querySelectorAll('.produto-card[data-id]'))
+            .find(c => c.dataset.img === caminho);
+
+        if (card) {
+            selecionarProduto(card);
+            return;
+        }
+
+        document.getElementById('imgDestaque').src = img.src;
+    }
+
+    function selecionarProduto(card) {
+        document.querySelectorAll('.produto-card').forEach(c => c.classList.remove('selecionado'));
+        card.classList.add('selecionado');
+        cardSelecionado = card;
+
+        const img  = card.dataset.img  || '';
+        const nome = card.dataset.nome || '';
+        const desc = card.dataset.descricao || '';
+
+        document.getElementById('imgDestaque').src          = img;
+        document.getElementById('nomeDestaque').textContent = nome;
+
+        const descEl = document.getElementById('descDestaque');
+        if (desc.trim() === '') {
+            descEl.innerHTML = '<span style="color:#bbb;font-style:italic;">Sem descrição. </span>' +
+                '<a href="#" onclick="abrirModalDescricao(event)" style="color:var(--fera-orange);font-weight:bold;font-size:13px;">+ Adicionar descrição</a>';
+        } else {
+            descEl.textContent = desc;
+        }
+
+        atualizarBotaoFavorito();
+        atualizarBotaoPrincipal();
+        atualizarBotaoDeletar();
+    }
+
+    function atualizarBotaoFavorito() {
+        const btn  = document.getElementById('btnFavoritarMidia');
+        const icon = document.getElementById('iconFavoritoMidia');
+
+        if (!btn || !icon || !cardSelecionado || !cardSelecionado.dataset.id) {
+            if (btn) btn.hidden = true;
+            return;
+        }
+
+        const favorita = String(cardSelecionado.dataset.favorita) === 'true';
+        btn.hidden = false;
+        btn.classList.toggle('is-favorita', favorita);
+        icon.className = favorita ? 'fa-solid fa-star' : 'fa-regular fa-star';
+        btn.title = favorita ? 'Remover dos favoritos' : 'Favoritar imagem';
+        btn.setAttribute('aria-label', btn.title);
+    }
+
+    function atualizarBotaoPrincipal() {
+        const btn  = document.getElementById('btnPrincipalMidia');
+        const icon = document.getElementById('iconPrincipalMidia');
+
+        if (!btn || !icon || !cardSelecionado || !cardSelecionado.dataset.id) {
+            if (btn) btn.hidden = true;
+            return;
+        }
+
+        const principal = String(cardSelecionado.dataset.principal) === 'true';
+        btn.hidden = false;
+        btn.classList.toggle('is-principal', principal);
+        icon.className = principal ? 'fa-solid fa-image' : 'fa-regular fa-image';
+        btn.title = principal ? 'Remover como imagem principal' : 'Definir como imagem principal do catálogo';
+        btn.setAttribute('aria-label', btn.title);
+    }
+
+    function atualizarBotaoDeletar() {
+        const btn = document.getElementById('btnDeletarMidia');
+        if (!btn || !cardSelecionado || !cardSelecionado.dataset.id) {
+            if (btn) btn.hidden = true;
+            return;
+        }
+        btn.hidden = false;
+    }
+
+    async function favoritarMidiaSelecionada(event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!cardSelecionado || !cardSelecionado.dataset.id) return;
+
+        try {
+            const csrfToken  = document.getElementById('csrfToken').value;
+            const csrfHeader = document.getElementById('csrfHeader').value;
+
+            const resposta = await fetch(`/midia/${cardSelecionado.dataset.id}/favoritar`, {
+                method: 'POST',
+                headers: { [csrfHeader]: csrfToken }
+            });
+
+            if (!resposta.ok) return;
+
+            const dados = await resposta.json();
+            cardSelecionado.dataset.favorita = String(dados.favorita);
+            atualizarBotaoFavorito();
+        } catch (erro) {
+            console.error('Erro ao atualizar favorito da mídia:', erro);
+        }
+    }
+
+    async function definirMidiaPrincipal(event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!cardSelecionado || !cardSelecionado.dataset.id) return;
+
+        try {
+            const csrfToken  = document.getElementById('csrfToken').value;
+            const csrfHeader = document.getElementById('csrfHeader').value;
+
+            const resposta = await fetch(`/midia/${cardSelecionado.dataset.id}/principal`, {
+                method: 'POST',
+                headers: { [csrfHeader]: csrfToken }
+            });
+
+            if (!resposta.ok) return;
+
+            const dados = await resposta.json();
+
+            // Desmarca todos os cards e marca apenas o atual se principal=true
+            document.querySelectorAll('.produto-card[data-id]').forEach(c => {
+                c.dataset.principal = 'false';
+            });
+            cardSelecionado.dataset.principal = String(dados.principal);
+            atualizarBotaoPrincipal();
+        } catch (erro) {
+            console.error('Erro ao definir mídia principal:', erro);
+        }
+    }
+
+    function confirmarDeletar(event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!cardSelecionado || !cardSelecionado.dataset.id) return;
+
+        const form = document.getElementById('formDeletar');
+        form.action = `/midia/${cardSelecionado.dataset.id}/deletar`;
+        document.getElementById('modalDeletar').style.display = 'flex';
+    }
+
+    function fecharModalDeletar() {
+        document.getElementById('modalDeletar').style.display = 'none';
+    }
+
+    function abrirModalImagem() {
+        document.getElementById('modalImagem').style.display = 'flex';
+    }
+    function fecharModalImagem() {
+        document.getElementById('modalImagem').style.display = 'none';
+    }
+
+    function abrirModalDescricao(event) {
+        if (event) event.preventDefault();
+        const nome = cardSelecionado ? cardSelecionado.dataset.nome : '';
+        document.getElementById('modalDescNome').textContent = nome;
+        document.getElementById('inputDescricao').value = cardSelecionado ? (cardSelecionado.dataset.descricao || '') : '';
+        document.getElementById('modalDescricao').style.display = 'flex';
+    }
+    function fecharModalDescricao() {
+        document.getElementById('modalDescricao').style.display = 'none';
+    }
+    function salvarDescricao(event) {
+        event.preventDefault();
+        const novaDesc = document.getElementById('inputDescricao').value.trim();
+        if (cardSelecionado && novaDesc !== '') {
+            cardSelecionado.dataset.descricao = novaDesc;
+            document.getElementById('descDestaque').textContent = novaDesc;
+        }
+        fecharModalDescricao();
+    }
+
+    function abrirModalEditarCategoria(event, botao) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+
+        const form = document.getElementById('formEditarCategoria');
+        form.action = `/midia/categoria/${botao.dataset.id}/editar`;
+        document.getElementById('editarCategoriaModo').value = botao.dataset.modo || 'detalhe';
+        document.getElementById('editarCategoriaNome').value = botao.dataset.nome || '';
+        document.getElementById('editarCategoriaDescricao').value = botao.dataset.descricao || '';
+        document.getElementById('editarCategoriaMidiaSelecionada').value = new URLSearchParams(window.location.search).get('midiaSelecionada') || '';
+        document.getElementById('modalEditarCategoria').style.display = 'flex';
+    }
+
+    function fecharModalEditarCategoria() {
+        document.getElementById('modalEditarCategoria').style.display = 'none';
+    }
+
+    function abrirModalEditarMidia(event, botao) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+
+        const card = botao.closest('.produto-card[data-id]');
+        const alvo = card || cardSelecionado;
+        if (!alvo || !alvo.dataset.id) return;
+
+        const form = document.getElementById('formEditarMidia');
+        form.action = `/midia/${alvo.dataset.id}/editar`;
+        document.getElementById('editarMidiaNome').value = alvo.dataset.nome || '';
+        document.getElementById('editarMidiaDescricao').value = alvo.dataset.descricao || '';
+        document.getElementById('editarMidiaPreview').src = alvo.dataset.img || '';
+        document.getElementById('modalEditarMidia').style.display = 'flex';
+
+        if (card) selecionarProduto(card);
+    }
+
+    function fecharModalEditarMidia() {
+        document.getElementById('modalEditarMidia').style.display = 'none';
+    }
+
+    window.addEventListener('click', function(e) {
+        ['modalImagem', 'modalDescricao', 'modalEditarCategoria', 'modalEditarMidia', 'modalDeletar'].forEach(id => {
+            const m = document.getElementById(id);
+            if (e.target === m) m.style.display = 'none';
+        });
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        const midiaSelecionada = params.get('midiaSelecionada');
+
+        if (midiaSelecionada) {
+            const cardAlvo = Array.from(document.querySelectorAll('.produto-card[data-id]'))
+                .find(card => String(card.dataset.id) === String(midiaSelecionada));
+
+            if (cardAlvo) {
+                selecionarProduto(cardAlvo);
+                return;
+            }
+        }
+
+        const primeiroCard = document.querySelector('.produto-card[data-id]');
+        if (primeiroCard) {
+            selecionarProduto(primeiroCard);
+        } else {
+            atualizarBotaoFavorito();
+            atualizarBotaoPrincipal();
+            atualizarBotaoDeletar();
+        }
+    });
+</script>
+
+</body>
+</html>
